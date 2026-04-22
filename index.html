@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Workout Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 8px;
+        }
+        .day-cell {
+            aspect-ratio: 1 / 1.2;
+        }
+        .dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            display: inline-block;
+            margin: 1px;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen text-gray-800">
+
+    <!-- Login Overlay -->
+    <div id="login-overlay" class="fixed inset-0 bg-gray-900 flex items-center justify-center z-50">
+        <div class="bg-white p-8 rounded-2xl shadow-2xl w-full max-w-md mx-4">
+            <h1 class="text-2xl font-bold mb-6 text-center text-indigo-600">운동 관리 시스템</h1>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">아이디</label>
+                    <input type="text" id="username" class="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500" placeholder="user">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">비밀번호</label>
+                    <input type="password" id="password" class="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500" placeholder="••••••••">
+                </div>
+                <div id="login-error" class="hidden text-red-500 text-sm text-center">아이디 또는 비밀번호가 틀렸습니다.</div>
+                <button onclick="handleLogin()" class="w-full bg-indigo-600 text-white py-2 rounded-lg font-semibold hover:bg-indigo-700 transition">로그인</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content (Hidden initially) -->
+    <div id="main-content" class="hidden container mx-auto px-4 py-8 max-w-4xl">
+        <header class="flex justify-between items-center mb-8 bg-white p-6 rounded-2xl shadow-sm">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-900">오늘의 운동 메이트</h1>
+                <p id="today-date-text" class="text-gray-500"></p>
+            </div>
+            <button onclick="handleLogout()" class="text-sm font-medium text-red-500 hover:underline">로그아웃</button>
+        </header>
+
+        <div class="grid md:grid-cols-3 gap-8">
+            <!-- Left Side: Checklist -->
+            <div class="md:col-span-1 space-y-6">
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                    <h2 class="text-lg font-semibold mb-4 flex items-center">
+                        <span class="mr-2">🔥</span> 오늘의 체크리스트
+                    </h2>
+                    <div id="checklist" class="space-y-4">
+                        <!-- Checkboxes will be rendered here -->
+                    </div>
+                </div>
+
+                <div class="bg-indigo-600 p-6 rounded-2xl shadow-sm text-white">
+                    <h3 class="font-bold mb-1">꾸준함이 생명!</h3>
+                    <p class="text-sm opacity-90">작은 습관이 모여 위대한 결과를 만듭니다.</p>
+                </div>
+            </div>
+
+            <!-- Right Side: Monthly View -->
+            <div class="md:col-span-2">
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 id="calendar-month" class="text-xl font-bold">2023년 10월</h2>
+                        <div class="flex space-x-2">
+                            <button onclick="changeMonth(-1)" class="p-2 hover:bg-gray-100 rounded-lg">&lt;</button>
+                            <button onclick="changeMonth(1)" class="p-2 hover:bg-gray-100 rounded-lg">&gt;</button>
+                        </div>
+                    </div>
+                    
+                    <div class="calendar-grid mb-2">
+                        <div class="text-center text-xs font-bold text-gray-400">일</div>
+                        <div class="text-center text-xs font-bold text-gray-400">월</div>
+                        <div class="text-center text-xs font-bold text-gray-400">화</div>
+                        <div class="text-center text-xs font-bold text-gray-400">수</div>
+                        <div class="text-center text-xs font-bold text-gray-400">목</div>
+                        <div class="text-center text-xs font-bold text-gray-400">금</div>
+                        <div class="text-center text-xs font-bold text-gray-400">토</div>
+                    </div>
+                    <div id="calendar-days" class="calendar-grid">
+                        <!-- Days will be rendered here -->
+                    </div>
+
+                    <div class="mt-6 flex flex-wrap gap-4 text-xs text-gray-500 border-t pt-4">
+                        <div class="flex items-center"><span class="dot bg-blue-400 mr-1"></span> 팔 굽혀 펴기</div>
+                        <div class="flex items-center"><span class="dot bg-orange-400 mr-1"></span> 계단 오르기</div>
+                        <div class="flex items-center"><span class="dot bg-green-400 mr-1"></span> 러닝 5km</div>
+                        <div class="flex items-center"><span class="dot bg-purple-400 mr-1"></span> 스쿼트 50회</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Data Structure & State
+        const WORKOUTS = [
+            { id: 'pushups', name: '팔 굽혀 펴기 50회', color: 'bg-blue-400' },
+            { id: 'stairs', name: '계단 오르기', color: 'bg-orange-400' },
+            { id: 'running', name: '러닝 5km', color: 'bg-green-400' },
+            { id: 'squats', name: '스쿼트 50회', color: 'bg-purple-400' }
+        ];
+
+        let currentViewDate = new Date();
+        let history = JSON.parse(localStorage.getItem('workout_history') || '{}');
+
+        // Auth Logic
+        function handleLogin() {
+            const user = document.getElementById('username').value;
+            const pass = document.getElementById('password').value;
+
+            if (user === 'user' && pass === 'userpass') {
+                document.getElementById('login-overlay').classList.add('hidden');
+                document.getElementById('main-content').classList.remove('hidden');
+                initApp();
+            } else {
+                document.getElementById('login-error').classList.remove('hidden');
+            }
+        }
+
+        function handleLogout() {
+            location.reload();
+        }
+
+        // App Logic
+        function initApp() {
+            renderChecklist();
+            renderCalendar();
+            updateTodayDateText();
+        }
+
+        function updateTodayDateText() {
+            const now = new Date();
+            const options = { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' };
+            document.getElementById('today-date-text').innerText = now.toLocaleDateString('ko-KR', options);
+        }
+
+        function renderChecklist() {
+            const checklistContainer = document.getElementById('checklist');
+            const todayKey = getLocalDateKey(new Date());
+            const todayData = history[todayKey] || {};
+
+            checklistContainer.innerHTML = WORKOUTS.map(w => `
+                <div class="flex items-center p-3 rounded-xl hover:bg-gray-50 transition border border-transparent hover:border-gray-100">
+                    <input type="checkbox" id="chk-${w.id}" 
+                           ${todayData[w.id] ? 'checked' : ''} 
+                           onchange="toggleWorkout('${w.id}')"
+                           class="w-5 h-5 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500">
+                    <label for="chk-${w.id}" class="ml-3 font-medium text-gray-700 cursor-pointer flex-grow">${w.name}</label>
+                </div>
+            `).join('');
+        }
+
+        function toggleWorkout(workoutId) {
+            const todayKey = getLocalDateKey(new Date());
+            if (!history[todayKey]) history[todayKey] = {};
+            
+            history[todayKey][workoutId] = !history[todayKey][workoutId];
+            localStorage.setItem('workout_history', JSON.stringify(history));
+            renderCalendar();
+        }
+
+        function renderCalendar() {
+            const year = currentViewDate.getFullYear();
+            const month = currentViewDate.getMonth();
+            
+            document.getElementById('calendar-month').innerText = `${year}년 ${month + 1}월`;
+
+            const firstDay = new Date(year, month, 1).getDay();
+            const lastDate = new Date(year, month + 1, 0).getDate();
+            const calendarDays = document.getElementById('calendar-days');
+            calendarDays.innerHTML = '';
+
+            // Blank days
+            for (let i = 0; i < firstDay; i++) {
+                calendarDays.innerHTML += `<div class="day-cell"></div>`;
+            }
+
+            // Actual days
+            const todayKey = getLocalDateKey(new Date());
+            for (let d = 1; d <= lastDate; d++) {
+                const dateObj = new Date(year, month, d);
+                const dateKey = getLocalDateKey(dateObj);
+                const dayData = history[dateKey] || {};
+                const isToday = dateKey === todayKey;
+
+                let dotsHtml = WORKOUTS.map(w => 
+                    dayData[w.id] ? `<span class="dot ${w.color}"></span>` : ''
+                ).join('');
+
+                calendarDays.innerHTML += `
+                    <div class="day-cell bg-white border border-gray-50 rounded-xl p-1 flex flex-col items-center justify-between shadow-sm ${isToday ? 'ring-2 ring-indigo-400' : ''}">
+                        <span class="text-xs font-bold ${isToday ? 'text-indigo-600' : 'text-gray-400'}">${d}</span>
+                        <div class="flex flex-wrap justify-center content-center h-full">
+                            ${dotsHtml}
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        function changeMonth(offset) {
+            currentViewDate.setMonth(currentViewDate.getMonth() + offset);
+            renderCalendar();
+        }
+
+        function getLocalDateKey(date) {
+            const y = date.getFullYear();
+            const m = String(date.getMonth() + 1).padStart(2, '0');
+            const d = String(date.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+    </script>
+</body>
+</html>
